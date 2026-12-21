@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #FFFFFF;
+  --color-canvas-subtle: #F7F8FA;
+  --color-ink: #17191F;
+  --color-ink-muted: #737984;
+  --color-line: #E8EAED;
+  --color-accent: #4263EB;
+  --color-success: #16A36A;
+  --color-warning: #D99A28;
+  --color-danger: #D94B4B;
+
+  --color-canvas-dark: #101216;
+  --color-canvas-subtle-dark: #171A20;
+  --color-ink-dark: #F3F4F6;
+  --color-ink-muted-dark: #9CA3AF;
+  --color-line-dark: #292D35;
+  --color-accent-dark: #8096FF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FFFFFF;
+    color: #17191F;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    background-color: #101216;
+    color: #F3F4F6;
+    color-scheme: dark;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
+  }
+
+  /* Optical compensation for dark mode legibility */
+  html.dark body {
+    letter-spacing: 0.005em;
+  }
+
+  ::selection {
+    background-color: rgba(66, 99, 235, 0.16);
+    color: #17191F;
+  }
+
+  html.dark ::selection {
+    background-color: rgba(128, 150, 255, 0.25);
+    color: #F3F4F6;
+  }
+
+  /* Reduced motion accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Custom utility for subtle fade-in transitions */
+@keyframes dsearch-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dsearch-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-dsearch-in {
+  animation: dsearch-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-dsearch-sheet {
+  animation: dsearch-sheet-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

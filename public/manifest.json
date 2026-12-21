@@ -1,0 +1,16 @@
+{
+  "name": "dsearch — Search the Handshake Web",
+  "short_name": "dsearch",
+  "description": "Static search engine for the decentralized Handshake (HNS) web, websites, and on-chain profiles.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#4263EB",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

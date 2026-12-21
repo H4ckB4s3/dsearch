@@ -1,0 +1,8 @@
+{
+  "name": "Static DSEARCH — for githubpages",
+  "description": "Search the decentralized Handshake (HNS) web. Discover TLD and SLD websites, on-chain profiles, and transparent DNSSEC and DANE/TLSA security metadata.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
