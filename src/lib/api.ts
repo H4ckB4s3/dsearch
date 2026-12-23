@@ -12,7 +12,6 @@ const INDEX_DATA_URL = './data/index.json';
 const STATUS_DATA_URL = './data/status.json';
 
 let enginePromise: Promise<StaticSearchEngine> | null = null;
-let statusPromise: Promise<ServiceStatusResponse> | null = null;
 
 function getSearchEngine(): Promise<StaticSearchEngine> {
   if (!enginePromise) {
@@ -101,21 +100,21 @@ export async function fetchProfile(
   };
 }
 
+/**
+ * Dynamically derives index statistics straight from the loaded JSON search database
+ * (data/index.json), falling back to data/status.json only if index loading fails.
+ */
 export async function fetchServiceStatus(): Promise<ServiceStatusResponse> {
-  if (!statusPromise) {
-    statusPromise = fetch(STATUS_DATA_URL)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Status request failed (${res.status})`);
-        }
-        return res.json() as Promise<ServiceStatusResponse>;
-      })
-      .catch((err) => {
-        statusPromise = null;
-        throw err;
-      });
+  try {
+    const engine = await getSearchEngine();
+    return engine.getDynamicStatus();
+  } catch {
+    const res = await fetch(STATUS_DATA_URL);
+    if (!res.ok) {
+      throw new Error(`Status request failed (${res.status})`);
+    }
+    return (await res.json()) as ServiceStatusResponse;
   }
-  return statusPromise;
 }
 
 export function logResultSelection(_payload: {

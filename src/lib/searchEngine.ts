@@ -1,4 +1,5 @@
 import type {
+  ArchiveStats,
   ConnectionFilter,
   ContentTypeFilter,
   DomainScope,
@@ -6,6 +7,7 @@ import type {
   ScoreBreakdown,
   SearchResponse,
   SearchResultItem,
+  ServiceStatusResponse,
   StaticIndexPayload,
   SuggestionItem,
   WebsiteRecord,
@@ -134,7 +136,7 @@ function buildEntryList(websites: WebsiteRecord[], profiles: ProfileRecord[]): I
       domain: w.domain,
       baseDomain: w.baseDomain,
       domainType: w.domainType,
-      url: buildDomainUrl(w.domain, w.dnssecStatus),
+      url: w.url || buildDomainUrl(w.domain, w.dnssecStatus),
       title: w.title,
       description: w.description,
       faviconUrl: w.faviconUrl,
@@ -457,15 +459,125 @@ function toResultItem(
   };
 }
 
+function formatUtcDisplay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(
+    d.getUTCHours(),
+  )}:${pad(d.getUTCMinutes())} UTC`;
+}
+
 export class StaticSearchEngine {
   private readonly entries: IndexedEntry[];
+  private readonly websites: WebsiteRecord[];
   private readonly profiles: ProfileRecord[];
+  private readonly generatedAt: string;
+  private readonly blockHeight: number;
+  private readonly archiveStats?: ArchiveStats;
   private readonly totalCount: number;
 
   constructor(payload: StaticIndexPayload) {
+    this.websites = payload.websites;
     this.profiles = payload.profiles;
+    this.generatedAt = payload.generatedAt;
+    this.blockHeight = payload.blockHeight;
+    this.archiveStats = payload.archiveStats;
     this.entries = buildEntryList(payload.websites, payload.profiles);
     this.totalCount = this.entries.length;
+  }
+
+  getDynamicStatus(): ServiceStatusResponse {
+    const activeWebsiteDomains = new Map<string, 'https' | 'http'>();
+    let totalWords = 0;
+    const duplicateGroups = new Set<string>();
+    const activeDnssecDomains = new Set<string>();
+    const activeAllDomains = new Set<string>();
+
+    for (const w of this.websites) {
+      if (!w.isActive) continue;
+      const proto = w.domainProtocol ?? w.protocol;
+      if (!activeWebsiteDomains.has(w.baseDomain)) {
+        activeWebsiteDomains.set(w.baseDomain, proto);
+      }
+      activeAllDomains.add(w.baseDomain);
+      if (w.dnssecStatus === 'valid') activeDnssecDomains.add(w.baseDomain);
+      totalWords += Number(w.wordCount ?? 0);
+      if (w.duplicateGroupId) duplicateGroups.add(w.duplicateGroupId);
+    }
+
+    let httpsCount = 0;
+    let httpCount = 0;
+    for (const proto of activeWebsiteDomains.values()) {
+      if (proto === 'https') httpsCount += 1;
+      else httpCount += 1;
+    }
+
+    let profileOnlyCount = 0;
+    for (const p of this.profiles) {
+      activeAllDomains.add(p.baseDomain);
+      if (p.dnssecStatus === 'valid') activeDnssecDomains.add(p.baseDomain);
+      if (!activeWebsiteDomains.has(p.baseDomain)) {
+        profileOnlyCount += 1;
+      }
+    }
+
+    const a = this.archiveStats;
+    const registeredTlds = a?.registeredTlds ?? activeAllDomains.size;
+    const zoneRecords = a?.zoneRecords ?? 0;
+    const resolvedNames = a?.resolvedNames ?? activeAllDomains.size;
+    const resolvablePct =
+      registeredTlds > 0 ? Math.round((resolvedNames / registeredTlds) * 100) : 0;
+    const dnssecValid = a?.dnssecValid ?? activeDnssecDomains.size;
+    const dnssecUnvalidated =
+      a?.dnssecUnvalidated ?? Math.max(0, activeAllDomains.size - activeDnssecDomains.size);
+    const unavailable = a?.unavailable ?? 0;
+    const parked = a?.parked ?? 0;
+    const redirects = a?.redirects ?? 0;
+    const dnsSnapshots = a?.dnsSnapshots ?? activeAllDomains.size;
+    const dbSizeMb = a?.databaseSizeMb ?? 0;
+    const lastSnapshotDate = this.generatedAt.slice(0, 10) || '2026-12-21';
+
+    return {
+      mode: 'static',
+      indexVersion: lastSnapshotDate,
+      blockHeight: a?.hnsBlockHeight ?? this.blockHeight,
+      scanTimestamp: this.generatedAt,
+      scanTimestampDisplay: formatUtcDisplay(this.generatedAt),
+      lastSnapshotDate,
+      resolverAdapter: 'Static JSON Snapshot Index (GitHub Pages compatible)',
+      totalWebsites: activeWebsiteDomains.size,
+      totalPages: this.websites.length,
+      totalProfiles: this.profiles.length,
+      storageNotice:
+        'Static HTML/JS/CSS build querying local JSON files (data/index.json) directly in the browser with no backend required.',
+      scanStats: {
+        hnsBlockHeight: a?.hnsBlockHeight ?? this.blockHeight,
+        storedTlds: a?.storedTlds ?? registeredTlds,
+        vanillaRecords: a?.vanillaRecords ?? zoneRecords,
+        filteredOutNote:
+          a?.filteredOutNote ??
+          'Filtered out all old namebase, shakestation, hshub, varo, and similar marketplace or legacy records.',
+        registeredTlds,
+        zoneRecords,
+        resolvedNames,
+        resolvablePercent: `${resolvablePct}% resolvable`,
+        activeWebsites: activeWebsiteDomains.size,
+        activeWebsitesBreakdown: `${httpsCount} HTTPS / ${httpCount} HTTP`,
+        dnssecValid,
+        dnssecUnvalidated: `${dnssecUnvalidated.toLocaleString('en-US')} unvalidated or failed`,
+        onChainProfiles: this.profiles.length,
+        onChainProfilesBreakdown: `${profileOnlyCount} profile-only`,
+        unavailable,
+        unavailableBreakdown: `${parked} parked / ${redirects} redirect`,
+        indexedPages: this.websites.length,
+        extractedWords: `${totalWords.toLocaleString('en-US')} extracted words`,
+        dnsSnapshots,
+        dnsSnapshotsBreakdown: `${duplicateGroups.size} duplicate groups${
+          dbSizeMb > 0 ? ` · ${dbSizeMb.toFixed(2)} MB` : ''
+        }`,
+      },
+    };
   }
 
   search(params: SearchParams): SearchResponse {

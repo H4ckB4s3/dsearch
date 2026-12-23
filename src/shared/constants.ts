@@ -115,10 +115,10 @@ export const TLS_LABELS: Record<
 };
 
 export const QUICK_DISCOVERY_QUERIES = [
-  'proofofconcept',
-  'handshakedocs',
-  'dane',
-  'varoa',
-  'barenode',
-  'satoshi',
+  'fistbump',
+  'shakescape',
+  'rerecord',
+  'nathanwoodburn',
+  'tendo',
+  'cake',
 ];

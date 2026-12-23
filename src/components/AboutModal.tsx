@@ -8,20 +8,27 @@ interface AboutModalProps {
   onClose: () => void;
 }
 
-const FALLBACK_TIMESTAMP = '2026-12-21 12:55 UTC';
-
-function fmt(n: number): string {
-  return n.toLocaleString('en-US');
+function fmt(n: number | undefined): string {
+  return typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-US') : '—';
 }
 
 export function AboutModal({ isOpen, onClose }: AboutModalProps) {
   const [status, setStatus] = useState<ServiceStatusResponse | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setLoading(true);
     fetchServiceStatus()
-      .then(setStatus)
-      .catch(() => setStatus(null));
+      .then((res) => {
+        setStatus(res);
+      })
+      .catch(() => {
+        setStatus(null);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -33,50 +40,53 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
   if (!isOpen) return null;
 
   const stats = status?.scanStats;
-  const timestampLabel = status?.scanTimestampDisplay ?? FALLBACK_TIMESTAMP;
+  const timestampLabel = status?.scanTimestampDisplay ?? (loading ? 'Loading…' : '—');
+  const blockHeightLabel = fmt(stats?.hnsBlockHeight ?? status?.blockHeight);
 
-  const scanRows: Array<{ label: string; value: string; sub: string }> = [
-    {
-      label: 'Registered TLDs',
-      value: fmt(stats?.registeredTlds ?? 4124),
-      sub: `${fmt(stats?.zoneRecords ?? 20843)} zone records`,
-    },
-    {
-      label: 'Resolved Names',
-      value: fmt(stats?.resolvedNames ?? 234),
-      sub: stats?.resolvablePercent ?? '6% resolvable',
-    },
-    {
-      label: 'Active Websites',
-      value: fmt(stats?.activeWebsites ?? 101),
-      sub: stats?.activeWebsitesBreakdown ?? '83 HTTPS / 18 HTTP',
-    },
-    {
-      label: 'DNSSEC Valid',
-      value: fmt(stats?.dnssecValid ?? 250),
-      sub: stats?.dnssecUnvalidated ?? '3,846 unvalidated or failed',
-    },
-    {
-      label: 'On-Chain Profiles',
-      value: fmt(stats?.onChainProfiles ?? 43),
-      sub: stats?.onChainProfilesBreakdown ?? '33 profile-only',
-    },
-    {
-      label: 'Unavailable',
-      value: fmt(stats?.unavailable ?? 3513),
-      sub: stats?.unavailableBreakdown ?? '1 parked / 0 redirect',
-    },
-    {
-      label: 'Indexed Pages',
-      value: fmt(stats?.indexedPages ?? 110),
-      sub: stats?.extractedWords ?? '21,918 extracted words',
-    },
-    {
-      label: 'DNS Snapshots',
-      value: fmt(stats?.dnsSnapshots ?? 4557),
-      sub: stats?.dnsSnapshotsBreakdown ?? '9 duplicate groups · 24.11 MB',
-    },
-  ];
+  const scanRows: Array<{ label: string; value: string; sub: string }> = stats
+    ? [
+        {
+          label: 'Registered TLDs',
+          value: fmt(stats.registeredTlds),
+          sub: `${fmt(stats.zoneRecords)} zone records`,
+        },
+        {
+          label: 'Resolved Names',
+          value: fmt(stats.resolvedNames),
+          sub: stats.resolvablePercent,
+        },
+        {
+          label: 'Active Websites',
+          value: fmt(stats.activeWebsites),
+          sub: stats.activeWebsitesBreakdown,
+        },
+        {
+          label: 'DNSSEC Valid',
+          value: fmt(stats.dnssecValid),
+          sub: stats.dnssecUnvalidated,
+        },
+        {
+          label: 'On-Chain Profiles',
+          value: fmt(stats.onChainProfiles),
+          sub: stats.onChainProfilesBreakdown,
+        },
+        {
+          label: 'Unavailable',
+          value: fmt(stats.unavailable),
+          sub: stats.unavailableBreakdown,
+        },
+        {
+          label: 'Indexed Pages',
+          value: fmt(stats.indexedPages),
+          sub: stats.extractedWords,
+        },
+        {
+          label: 'DNS Snapshots',
+          value: fmt(stats.dnsSnapshots),
+          sub: stats.dnsSnapshotsBreakdown,
+        },
+      ]
+    : [];
 
   return (
     <div
@@ -118,67 +128,85 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
               </span>
             </div>
 
-            <p className="text-[13.5px] text-[#737984] dark:text-[#9CA3AF]">
-              The Handshake blockchain was scanned up to HNS block height{' '}
-              <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
-                {fmt(stats?.hnsBlockHeight ?? 360826)}
-              </span>
-              , collecting{' '}
-              <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
-                {fmt(stats?.storedTlds ?? 59391)}
-              </span>{' '}
-              stored TLDs and{' '}
-              <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
-                {fmt(stats?.vanillaRecords ?? 271844)}
-              </span>{' '}
-              vanilla records. All old{' '}
-              <span className="font-mono text-[12.5px]">namebase</span>,{' '}
-              <span className="font-mono text-[12.5px]">shakestation</span>,{' '}
-              <span className="font-mono text-[12.5px]">hshub</span>,{' '}
-              <span className="font-mono text-[12.5px]">varo</span>, and similar legacy records were filtered out to isolate real registered domains and active sites.
-            </p>
+            {stats ? (
+              <>
+                <p className="text-[13.5px] text-[#737984] dark:text-[#9CA3AF]">
+                  The Handshake blockchain was scanned up to HNS block height{' '}
+                  <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
+                    {fmt(stats.hnsBlockHeight)}
+                  </span>
+                  , collecting{' '}
+                  <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
+                    {fmt(stats.storedTlds)}
+                  </span>{' '}
+                  stored TLDs and{' '}
+                  <span className="font-mono tabular-nums font-medium text-[#17191F] dark:text-[#F3F4F6]">
+                    {fmt(stats.vanillaRecords)}
+                  </span>{' '}
+                  vanilla records. All old{' '}
+                  <span className="font-mono text-[12.5px]">namebase</span>,{' '}
+                  <span className="font-mono text-[12.5px]">shakestation</span>,{' '}
+                  <span className="font-mono text-[12.5px]">hshub</span>,{' '}
+                  <span className="font-mono text-[12.5px]">varo</span>, and similar legacy records were filtered out. Only active, resolving websites and profiles are included in the search results JSON database.
+                </p>
 
-            {/* Initial Scan Totals */}
-            <dl className="grid grid-cols-3 gap-x-4 gap-y-2 py-3 px-3.5 rounded-xl bg-[#F7F8FA] dark:bg-[#101216] border border-[#E8EAED] dark:border-[#292D35] text-[12.5px]">
-              <div>
-                <dt className="text-[#737984] dark:text-[#9CA3AF]">HNS Block Height</dt>
-                <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
-                  {fmt(stats?.hnsBlockHeight ?? 360826)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[#737984] dark:text-[#9CA3AF]">Stored TLDs</dt>
-                <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
-                  {fmt(stats?.storedTlds ?? 59391)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[#737984] dark:text-[#9CA3AF]">Vanilla Records</dt>
-                <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
-                  {fmt(stats?.vanillaRecords ?? 271844)}
-                </dd>
-              </div>
-            </dl>
-
-            {/* Filtered & Crawled Results */}
-            <div>
-              <p className="text-[12px] text-[#737984] dark:text-[#9CA3AF] mb-2">
-                After filtering out legacy marketplace &amp; parked records:
-              </p>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-2.5 border-t border-[#E8EAED] dark:border-[#292D35] text-[12.5px]">
-                {scanRows.map((row) => (
-                  <div key={row.label} className="min-w-0">
-                    <dt className="text-[#737984] dark:text-[#9CA3AF]">{row.label}</dt>
+                {/* Initial Scan Totals */}
+                <dl className="grid grid-cols-3 gap-x-4 gap-y-2 py-3 px-3.5 rounded-xl bg-[#F7F8FA] dark:bg-[#101216] border border-[#E8EAED] dark:border-[#292D35] text-[12.5px]">
+                  <div>
+                    <dt className="text-[#737984] dark:text-[#9CA3AF]">HNS Block Height</dt>
                     <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
-                      {row.value}
-                    </dd>
-                    <dd className="text-[11.5px] text-[#737984] dark:text-[#9CA3AF] tabular-nums">
-                      {row.sub}
+                      {fmt(stats.hnsBlockHeight)}
                     </dd>
                   </div>
-                ))}
-              </dl>
-            </div>
+                  <div>
+                    <dt className="text-[#737984] dark:text-[#9CA3AF]">Stored TLDs</dt>
+                    <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
+                      {fmt(stats.storedTlds)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#737984] dark:text-[#9CA3AF]">Vanilla Records</dt>
+                    <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
+                      {fmt(stats.vanillaRecords)}
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Dynamic Database Results Breakdown */}
+                <div>
+                  <p className="text-[12px] text-[#737984] dark:text-[#9CA3AF] mb-2">
+                    Calculated dynamically from <span className="font-mono text-[11.5px]">data/index.json</span>:
+                  </p>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-2.5 border-t border-[#E8EAED] dark:border-[#292D35] text-[12.5px]">
+                    {scanRows.map((row) => (
+                      <div key={row.label} className="min-w-0">
+                        <dt className="text-[#737984] dark:text-[#9CA3AF]">{row.label}</dt>
+                        <dd className="mt-0.5 font-mono tabular-nums font-semibold text-[#17191F] dark:text-[#F3F4F6]">
+                          {row.value}
+                        </dd>
+                        <dd className="text-[11.5px] text-[#737984] dark:text-[#9CA3AF] tabular-nums">
+                          {row.sub}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </>
+            ) : loading ? (
+              <div className="space-y-3 animate-pulse py-2">
+                <div className="h-4 w-full rounded bg-[#F7F8FA] dark:bg-[#22262e]" />
+                <div className="h-16 w-full rounded-xl bg-[#F7F8FA] dark:bg-[#22262e]" />
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                    <div key={i} className="h-12 rounded bg-[#F7F8FA] dark:bg-[#22262e]" />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[13px] text-[#737984] dark:text-[#9CA3AF]">
+                Unable to load index statistics from <span className="font-mono">data/index.json</span>.
+              </p>
+            )}
           </div>
 
           <div className="pt-4 border-t border-[#E8EAED] dark:border-[#292D35]">
@@ -195,10 +223,10 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
               Static hosting architecture
             </h3>
             <p className="mt-1.5 text-[13.5px] text-[#737984] dark:text-[#9CA3AF]">
-              Search queries, filtering, ranking, autocomplete, and profile inspection all run client-side against static JSON files (<span className="font-mono text-[12px]">data/index.json</span> and <span className="font-mono text-[12px]">data/status.json</span>), making the entire site deployable directly to GitHub Pages with zero tracking and no server runtime.
+              Search queries, filtering, ranking, autocomplete, profile inspection, and these statistics are all computed client-side against <span className="font-mono text-[12px]">data/index.json</span>, making the entire site deployable directly to GitHub Pages with zero tracking and no server runtime.
             </p>
             <p className="mt-2 font-mono text-[11.5px] tabular-nums text-[#737984] dark:text-[#9CA3AF]">
-              Snapshot timestamp: {timestampLabel} · Block {fmt(stats?.hnsBlockHeight ?? 360826)}
+              Snapshot timestamp: {timestampLabel} · Block {blockHeightLabel}
             </p>
           </div>
         </div>

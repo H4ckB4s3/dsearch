@@ -41,6 +41,7 @@ export interface WebsiteRecord {
   domainType: 'TLD' | 'SLD';
   url: string;
   protocol: 'https' | 'http';
+  domainProtocol?: 'https' | 'http';
   title: string;
   description: string;
   faviconUrl: string | null;
@@ -55,6 +56,8 @@ export interface WebsiteRecord {
   contentCategory: string;
   indexedAt: string; // YYYY-MM-DD
   lastCrawledAt: string; // YYYY-MM-DD
+  wordCount?: number;
+  duplicateGroupId?: string | null;
   demoBaseScore: number;
   popularityScore: number; // 0..1
   isParked: boolean;
@@ -103,6 +106,7 @@ export interface ProfileRecord {
   xUsername: string | null;
   pkdns: string | null;
   websiteUrl: string | null;
+  hasWebsite?: boolean;
   contentCategory: string;
   dnssecStatus: DnssecStatus;
   tlsStatus: TlsStatus;
@@ -234,9 +238,32 @@ export interface ScanStats {
   dnsSnapshotsBreakdown: string;
 }
 
+export interface ArchiveStats {
+  hnsBlockHeight: number;
+  zoneSnapshotBlockHeight?: number;
+  storedTlds: number;
+  vanillaRecords: number;
+  filteredOutNote: string;
+  registeredTlds: number;
+  zoneRecords: number;
+  cleanDomains?: number;
+  cleanZoneRecords?: number;
+  resolvedNames: number;
+  dnssecValid: number;
+  dnssecUnvalidated: number;
+  unavailable: number;
+  parked: number;
+  redirects: number;
+  dnsSnapshots: number;
+  cleanDnsSnapshots?: number;
+  databaseSizeMb: number;
+  sourceExportedAt?: string;
+}
+
 export interface StaticIndexPayload {
   generatedAt: string;
   blockHeight: number;
+  archiveStats?: ArchiveStats;
   websites: WebsiteRecord[];
   profiles: ProfileRecord[];
 }
@@ -249,6 +276,7 @@ export interface ServiceStatusResponse {
   scanTimestampDisplay?: string;
   resolverAdapter: string;
   totalWebsites: number;
+  totalPages?: number;
   totalProfiles: number;
   lastSnapshotDate: string;
   storageNotice: string;

@@ -54,7 +54,8 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [activeProfileDomain, setActiveProfileDomain] = useState<string | null>(null);
   const [lastSnapshotDate, setLastSnapshotDate] = useState('2026-12-21');
-  const [scanTimestamp, setScanTimestamp] = useState('2026-12-21 12:55 UTC');
+  const [scanTimestamp, setScanTimestamp] = useState('2026-12-21 13:41 UTC');
+  const [blockHeight, setBlockHeight] = useState<number>(360826);
 
   const searchAbortRef = useRef<AbortController | null>(null);
 
@@ -63,9 +64,10 @@ export default function App() {
       .then((res) => {
         if (res.lastSnapshotDate) setLastSnapshotDate(res.lastSnapshotDate);
         if (res.scanTimestampDisplay) setScanTimestamp(res.scanTimestampDisplay);
+        if (typeof res.blockHeight === 'number') setBlockHeight(res.blockHeight);
       })
       .catch(() => {
-        // Keep fallback snapshot date
+        // Keep fallback snapshot metadata
       });
   }, []);
 
@@ -321,7 +323,7 @@ export default function App() {
           <footer className="w-full px-5 sm:px-8 py-4 border-t border-[#E8EAED] dark:border-[#292D35] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#737984] dark:text-[#9CA3AF]">
             <span>dsearch · Search the decentralized web.</span>
             <div className="flex flex-wrap items-center justify-center gap-2 tabular-nums">
-              <span>HNS Block 360,826</span>
+              <span>HNS Block {blockHeight.toLocaleString('en-US')}</span>
               <span aria-hidden="true">·</span>
               <span>Static JSON index</span>
               <span aria-hidden="true">·</span>
@@ -564,7 +566,7 @@ export default function App() {
 
                   {!searchData?.hasMore && results.length > 0 && (
                     <p className="pt-8 text-[12.5px] text-[#737984] dark:text-[#9CA3AF]">
-                      End of indexed results · HNS block 360,826 snapshot ({lastSnapshotDate}). Loaded statically from JSON.
+                      End of indexed results · HNS block {blockHeight.toLocaleString('en-US')} snapshot ({lastSnapshotDate}). Loaded statically from JSON.
                     </p>
                   )}
                 </section>
@@ -576,7 +578,7 @@ export default function App() {
           <footer className="w-full px-4 sm:px-8 lg:ps-[156px] py-5 border-t border-[#E8EAED] dark:border-[#292D35] text-[12px] text-[#737984] dark:text-[#9CA3AF]">
             <div className="max-w-[760px] flex flex-wrap items-center justify-between gap-2 tabular-nums">
               <span>dsearch · Search the decentralized web.</span>
-              <span>Block 360,826 · {scanTimestamp}</span>
+              <span>Block {blockHeight.toLocaleString('en-US')} · {scanTimestamp}</span>
             </div>
           </footer>
         </>
