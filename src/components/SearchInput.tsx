@@ -96,15 +96,20 @@ export function SearchInput({
     };
   }, []);
 
-  // Debounced suggestion fetch
+  // Debounced autocomplete fetch — only run when user has typed a query
   useEffect(() => {
-    if (!isOpen) return;
+    const trimmed = value.trim();
+    if (!isOpen || !trimmed) {
+      abortRef.current?.abort();
+      setSuggestions([]);
+      setIsLoading(false);
+      return;
+    }
 
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const delay = value.trim() ? 120 : 40;
     setIsLoading(true);
 
     const timer = window.setTimeout(async () => {
@@ -121,7 +126,7 @@ export function SearchInput({
           setIsLoading(false);
         }
       }
-    }, delay);
+    }, 120);
 
     return () => {
       window.clearTimeout(timer);
@@ -158,6 +163,7 @@ export function SearchInput({
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      if (value.trim().length === 0) return;
       if (!isOpen) {
         setIsOpen(true);
         return;
@@ -189,13 +195,14 @@ export function SearchInput({
 
   const handleClear = () => {
     onChange('');
+    setSuggestions([]);
     setActiveIndex(-1);
+    setIsOpen(false);
     inputRef.current?.focus();
-    setIsOpen(true);
   };
 
   const isHero = variant === 'hero';
-  const showDropdown = isOpen && (isFocused || suggestions.length > 0 || value.trim().length > 0);
+  const showDropdown = isOpen && value.trim().length > 0;
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -252,12 +259,15 @@ export function SearchInput({
           role="combobox"
           value={value}
           onChange={(e) => {
-            onChange(e.target.value);
-            if (!isOpen) setIsOpen(true);
+            const next = e.target.value;
+            onChange(next);
+            setIsOpen(next.trim().length > 0);
           }}
           onFocus={() => {
             setIsFocused(true);
-            setIsOpen(true);
+            if (value.trim().length > 0) {
+              setIsOpen(true);
+            }
           }}
           onBlur={() => {
             setIsFocused(false);
@@ -305,9 +315,7 @@ export function SearchInput({
           className={`absolute start-0 end-0 z-40 mt-2 rounded-2xl border border-[#E8EAED] dark:border-[#292D35] bg-white dark:bg-[#171A20] shadow-[0_12px_36px_rgba(23,25,31,0.10)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.52)] overflow-hidden animate-dsearch-in`}
         >
           <div className="px-4 py-2 border-b border-[#E8EAED] dark:border-[#292D35] flex items-center justify-between text-[11.5px] text-[#737984] dark:text-[#9CA3AF]">
-            <span>
-              {value.trim() ? 'Matching indexed entries' : 'Popular Handshake entries'}
-            </span>
+            <span>Matching indexed entries</span>
             <span className="hidden sm:inline font-mono text-[11px]">
               ↑↓ Navigate · Enter Open · Esc Close
             </span>
@@ -348,7 +356,7 @@ export function SearchInput({
                     {item.kind === 'profile' ? (
                       <div
                         onMouseEnter={() => setActiveIndex(index)}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-start transition-colors ${
+                        className={`w-full flex items-start gap-3 px-4 py-2.5 text-start transition-colors ${
                           isActive
                             ? 'bg-[#F7F8FA] dark:bg-[#20242c]'
                             : 'hover:bg-[#F7F8FA] dark:hover:bg-[#20242c]'
@@ -373,12 +381,12 @@ export function SearchInput({
                           <button
                             type="button"
                             onClick={() => navigateToSuggestion(item)}
-                            className="w-full text-start flex items-center gap-2 text-[13.5px] leading-snug cursor-pointer"
+                            className="w-full text-start flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px] leading-snug cursor-pointer"
                           >
-                            <span className="font-medium text-[#17191F] dark:text-[#F3F4F6] truncate">
+                            <span className="font-medium text-[#17191F] dark:text-[#F3F4F6] break-all">
                               {renderHighlightedText(item.domain, value)}
                             </span>
-                            <span className="text-[#737984] dark:text-[#9CA3AF] truncate text-[12.5px]">
+                            <span className="text-[#737984] dark:text-[#9CA3AF] break-words text-[12.5px]">
                               {renderHighlightedText(item.title, value)}
                             </span>
                           </button>
@@ -392,7 +400,7 @@ export function SearchInput({
                                 setIsOpen(false);
                                 setActiveIndex(-1);
                               }}
-                              className="font-mono text-[11px] truncate hover:text-[#17191F] dark:hover:text-[#F3F4F6] hover:underline underline-offset-2"
+                              className="font-mono text-[11px] break-all hover:text-[#17191F] dark:hover:text-[#F3F4F6] hover:underline underline-offset-2"
                             >
                               {item.displayAddress}
                             </a>
@@ -431,7 +439,7 @@ export function SearchInput({
                     ) : (
                       <div
                         onMouseEnter={() => setActiveIndex(index)}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 text-start transition-colors ${
+                        className={`w-full flex items-start gap-3 px-4 py-2.5 text-start transition-colors ${
                           isActive
                             ? 'bg-[#F7F8FA] dark:bg-[#20242c]'
                             : 'hover:bg-[#F7F8FA] dark:hover:bg-[#20242c]'
@@ -467,12 +475,12 @@ export function SearchInput({
                               setActiveIndex(-1);
                               onSelectWebsite?.(item);
                             }}
-                            className="flex items-center gap-2 text-[13.5px] leading-snug"
+                            className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px] leading-snug"
                           >
-                            <span className="font-medium text-[#17191F] dark:text-[#F3F4F6] truncate">
+                            <span className="font-medium text-[#17191F] dark:text-[#F3F4F6] break-all">
                               {renderHighlightedText(item.domain, value)}
                             </span>
-                            <span className="text-[#737984] dark:text-[#9CA3AF] truncate text-[12.5px]">
+                            <span className="text-[#737984] dark:text-[#9CA3AF] break-words text-[12.5px]">
                               {renderHighlightedText(item.title, value)}
                             </span>
                           </a>
@@ -488,7 +496,7 @@ export function SearchInput({
                                 setActiveIndex(-1);
                                 onSelectWebsite?.(item);
                               }}
-                              className="font-mono text-[11px] truncate hover:text-[#17191F] dark:hover:text-[#F3F4F6] hover:underline underline-offset-2"
+                              className="font-mono text-[11px] break-all hover:text-[#17191F] dark:hover:text-[#F3F4F6] hover:underline underline-offset-2"
                             >
                               {item.displayAddress}
                             </a>

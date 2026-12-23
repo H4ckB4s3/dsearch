@@ -108,9 +108,11 @@ export function SettingsPanel({
   };
 
   const contentDescriptions: Record<ContentTypeFilter, string> = {
-    all: 'Show indexed websites and on-chain profiles.',
+    all: 'Show indexed websites and profiles.',
     websites: 'Only display indexed websites.',
-    profiles: 'Only display Handshake on-chain profiles.',
+    profiles: 'Display all Handshake on-chain and off-chain profiles.',
+    onchain_profiles: 'Only display verified on-chain Handshake profiles.',
+    offchain_profiles: 'Only display off-chain Handshake profiles.',
   };
 
   const connectionDescriptions: Record<ConnectionFilter, string> = {

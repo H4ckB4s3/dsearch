@@ -4,6 +4,9 @@ import path from 'node:path';
 const CLEAN_PATH = path.resolve(
   'public/assets/aistudio/hns-clean-database-2026-12-21_2ec6f53e.json',
 );
+const EXTRA_PATHS = [
+  path.resolve('public/assets/aistudio/500EXTRA-hns-clean-database-2026-12-23_2ca8934b.json'),
+];
 const BACKUP_PATH = path.resolve(
   'public/assets/aistudio/hns-indexer-backup-2026-12-21_9a0c2c84.json',
 );
@@ -189,11 +192,64 @@ function main() {
   const backup = JSON.parse(fs.readFileSync(BACKUP_PATH, 'utf8'));
   const backupStats = fs.statSync(BACKUP_PATH);
 
+  // Merge base clean DB with extra JSON batches, overwriting duplicates by key
   const domainMap = new Map(clean.domains.map((d) => [d.domain, d]));
+  const pageMap = new Map(clean.pages.map((p) => [p.url, p]));
+  const cleanSnapKey = (s) => (s.domain && s.source ? `${s.domain}::${s.source}` : s.id);
+  const cleanSnapMap = new Map((clean.dnsSnapshots || []).map((s) => [cleanSnapKey(s), s]));
 
-  // 1. Build clean websites array (all 109 valid, resolving indexed pages across 101 active websites)
+  // Keep a merged backup map for archive-level totals without double-counting overlaps
+  const backupDomainMap = new Map(backup.domains.map((d) => [d.domain, d]));
+  const backupSnapMap = new Map((backup.dnsSnapshots || []).map((s) => [cleanSnapKey(s), s]));
+
+  let latestExportedAt = clean.exportedAt || new Date().toISOString();
+  let mergeSummary = {
+    domainsOverwritten: 0,
+    domainsAdded: 0,
+    pagesOverwritten: 0,
+    pagesAdded: 0,
+  };
+
+  for (const extraPath of EXTRA_PATHS) {
+    if (!fs.existsSync(extraPath)) continue;
+    const extra = JSON.parse(fs.readFileSync(extraPath, 'utf8'));
+
+    if (
+      extra.exportedAt &&
+      new Date(extra.exportedAt).getTime() > new Date(latestExportedAt).getTime()
+    ) {
+      latestExportedAt = extra.exportedAt;
+    }
+
+    for (const d of extra.domains || []) {
+      if (domainMap.has(d.domain)) mergeSummary.domainsOverwritten += 1;
+      else mergeSummary.domainsAdded += 1;
+      domainMap.set(d.domain, d);
+      backupDomainMap.set(d.domain, d);
+    }
+
+    for (const p of extra.pages || []) {
+      if (pageMap.has(p.url)) mergeSummary.pagesOverwritten += 1;
+      else mergeSummary.pagesAdded += 1;
+      pageMap.set(p.url, p);
+    }
+
+    for (const s of extra.dnsSnapshots || []) {
+      const k = cleanSnapKey(s);
+      cleanSnapMap.set(k, s);
+      backupSnapMap.set(k, s);
+    }
+  }
+
+  const mergedDomains = Array.from(domainMap.values());
+  const mergedPages = Array.from(pageMap.values());
+  const mergedCleanSnapshots = Array.from(cleanSnapMap.values());
+  const mergedBackupDomains = Array.from(backupDomainMap.values());
+  const mergedBackupSnapshots = Array.from(backupSnapMap.values());
+
+  // 1. Build clean websites array (all valid, resolving indexed pages across active websites)
   const websites = [];
-  for (const page of clean.pages) {
+  for (const page of mergedPages) {
     const dom = domainMap.get(page.domain);
     if (!dom || !dom.hasWebsite) continue;
 
@@ -316,10 +372,10 @@ function main() {
   // Sort websites by baseline score descending
   websites.sort((a, b) => b.demoBaseScore - a.demoBaseScore || a.domain.localeCompare(b.domain));
 
-  // 2. Build clean profiles array (all 44 valid profiles)
+  // 2. Build clean profiles array (deduplicated by domain)
   const activeWebsiteDomains = new Set(websites.map((w) => w.baseDomain));
   const profiles = [];
-  for (const dom of clean.domains) {
+  for (const dom of mergedDomains) {
     if (!dom.hasProfile) continue;
     const baseDomain = dom.tld || dom.domain.replace(/\/+$/, '');
     const primary = dom.profile || dom.onchainProfile || dom.offchainProfile;
@@ -440,7 +496,7 @@ function main() {
 
   profiles.sort((a, b) => b.demoBaseScore - a.demoBaseScore || a.baseDomain.localeCompare(b.baseDomain));
 
-  // 3. Compute archive-level scan stats directly from the FULL backup JSON
+  // 3. Compute archive-level scan stats directly from the FULL backup JSON + merged new domains
   let backupZoneRecords = 0;
   let backupResolvedNames = 0;
   let backupDnssecValid = 0;
@@ -449,7 +505,7 @@ function main() {
   let backupParked = 0;
   let backupRedirect = 0;
 
-  for (const d of backup.domains) {
+  for (const d of mergedBackupDomains) {
     backupZoneRecords += Array.isArray(d.zoneRecords) ? d.zoneRecords.length : 0;
     const r = d.resolution || {};
     const hasIpOrCname = Boolean(
@@ -471,7 +527,7 @@ function main() {
 
   const backupDbSizeMb = Math.round((backupStats.size / (1024 * 1024)) * 100) / 100;
   const zoneSnapshot = backup.zoneSnapshots?.[0] || clean.zoneSnapshots?.[0];
-  const cleanZoneRecords = clean.domains.reduce(
+  const cleanZoneRecords = mergedDomains.reduce(
     (sum, d) => sum + (Array.isArray(d.zoneRecords) ? d.zoneRecords.length : 0),
     0,
   );
@@ -492,11 +548,15 @@ function main() {
     else httpCount += 1;
   }
   const profileOnlyCount = profiles.filter((p) => !uniqueWebDomains.has(p.baseDomain)).length;
+  const onchainProfilesCount = profiles.filter(
+    (p) => (p.profileSource ?? (p.verifiedOnchain ? 'onchain' : 'offchain')) === 'onchain',
+  ).length;
+  const offchainProfilesCount = profiles.length - onchainProfilesCount;
 
-  const exportedAt = clean.exportedAt || new Date().toISOString();
+  const exportedAt = latestExportedAt;
   const scanTimestampDisplay = formatUtcDisplay(exportedAt);
   const lastSnapshotDate = toDateOnly(exportedAt);
-  const resolvablePercent = `${Math.round((backupResolvedNames / backup.domains.length) * 100)}% resolvable`;
+  const resolvablePercent = `${Math.round((backupResolvedNames / mergedBackupDomains.length) * 100)}% resolvable`;
 
   const archiveStats = {
     hnsBlockHeight: 360826,
@@ -505,9 +565,9 @@ function main() {
     vanillaRecords: 271844,
     filteredOutNote:
       'Filtered out all old namebase, shakestation, hshub, varo, and similar marketplace or legacy records.',
-    registeredTlds: backup.domains.length,
+    registeredTlds: mergedBackupDomains.length,
     zoneRecords: backupZoneRecords,
-    cleanDomains: clean.domains.length,
+    cleanDomains: mergedDomains.length,
     cleanZoneRecords,
     resolvedNames: backupResolvedNames,
     dnssecValid: backupDnssecValid,
@@ -515,11 +575,13 @@ function main() {
     unavailable: backupUnavailable,
     parked: backupParked,
     redirects: backupRedirect,
-    dnsSnapshots: Array.isArray(backup.dnsSnapshots) ? backup.dnsSnapshots.length : 0,
-    cleanDnsSnapshots: Array.isArray(clean.dnsSnapshots) ? clean.dnsSnapshots.length : 0,
+    dnsSnapshots: mergedBackupSnapshots.length,
+    cleanDnsSnapshots: mergedCleanSnapshots.length,
     databaseSizeMb: backupDbSizeMb,
     sourceExportedAt: exportedAt,
   };
+
+  console.log('Merge summary:', mergeSummary);
 
   const indexPayload = {
     generatedAt: exportedAt,
@@ -540,6 +602,8 @@ function main() {
     totalWebsites: uniqueWebDomains.size,
     totalPages: websites.length,
     totalProfiles: profiles.length,
+    totalOnchainProfiles: onchainProfilesCount,
+    totalOffchainProfiles: offchainProfilesCount,
     storageNotice:
       'Static HTML/JS/CSS build querying local JSON files (data/index.json and data/status.json) directly in the browser with no backend required.',
     scanStats: {

@@ -22,7 +22,9 @@ function loadStoredSettings(): SearchSettings {
     const contentType =
       parsed.contentType === 'all' ||
       parsed.contentType === 'websites' ||
-      parsed.contentType === 'profiles'
+      parsed.contentType === 'profiles' ||
+      parsed.contentType === 'onchain_profiles' ||
+      parsed.contentType === 'offchain_profiles'
         ? parsed.contentType
         : DEFAULT_SETTINGS.contentType;
 

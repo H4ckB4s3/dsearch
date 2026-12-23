@@ -209,6 +209,18 @@ function passesFilters(
 
   if (contentType === 'websites' && entry.kind !== 'website') return false;
   if (contentType === 'profiles' && entry.kind !== 'profile') return false;
+  if (
+    contentType === 'onchain_profiles' &&
+    (entry.kind !== 'profile' || entry.profileSource !== 'onchain')
+  ) {
+    return false;
+  }
+  if (
+    contentType === 'offchain_profiles' &&
+    (entry.kind !== 'profile' || entry.profileSource !== 'offchain')
+  ) {
+    return false;
+  }
 
   if (connectionType === 'dnssec' && entry.dnssecStatus !== 'valid') return false;
 
@@ -514,12 +526,17 @@ export class StaticSearchEngine {
     }
 
     let profileOnlyCount = 0;
+    let onchainProfilesCount = 0;
+    let offchainProfilesCount = 0;
     for (const p of this.profiles) {
       activeAllDomains.add(p.baseDomain);
       if (p.dnssecStatus === 'valid') activeDnssecDomains.add(p.baseDomain);
       if (!activeWebsiteDomains.has(p.baseDomain)) {
         profileOnlyCount += 1;
       }
+      const source = p.profileSource ?? (p.verifiedOnchain ? 'onchain' : 'offchain');
+      if (source === 'onchain') onchainProfilesCount += 1;
+      else offchainProfilesCount += 1;
     }
 
     const a = this.archiveStats;
@@ -549,6 +566,8 @@ export class StaticSearchEngine {
       totalWebsites: activeWebsiteDomains.size,
       totalPages: this.websites.length,
       totalProfiles: this.profiles.length,
+      totalOnchainProfiles: onchainProfilesCount,
+      totalOffchainProfiles: offchainProfilesCount,
       storageNotice:
         'Static HTML/JS/CSS build querying local JSON files (data/index.json) directly in the browser with no backend required.',
       scanStats: {

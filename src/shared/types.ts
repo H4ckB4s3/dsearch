@@ -1,5 +1,10 @@
 export type DomainScope = 'tld' | 'sld' | 'both';
-export type ContentTypeFilter = 'all' | 'websites' | 'profiles';
+export type ContentTypeFilter =
+  | 'all'
+  | 'websites'
+  | 'profiles'
+  | 'onchain_profiles'
+  | 'offchain_profiles';
 export type ConnectionFilter = 'all' | 'dnssec';
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -278,6 +283,8 @@ export interface ServiceStatusResponse {
   totalWebsites: number;
   totalPages?: number;
   totalProfiles: number;
+  totalOnchainProfiles?: number;
+  totalOffchainProfiles?: number;
   lastSnapshotDate: string;
   storageNotice: string;
   scanStats?: ScanStats;

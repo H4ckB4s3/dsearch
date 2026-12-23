@@ -18,11 +18,24 @@ import type {
   SuggestionItem,
 } from './shared/types';
 
-function readInitialLocationState(): { view: 'home' | 'results'; query: string } {
+function readInitialLocationState(): {
+  view: 'home' | 'results';
+  query: string;
+  contentType?: ContentTypeFilter;
+} {
   if (typeof window === 'undefined') return { view: 'home', query: '' };
   const params = new URLSearchParams(window.location.search);
-  if (params.has('q')) {
-    return { view: 'results', query: params.get('q') ?? '' };
+  const rawType = params.get('type');
+  const contentType: ContentTypeFilter | undefined =
+    rawType === 'all' ||
+    rawType === 'websites' ||
+    rawType === 'profiles' ||
+    rawType === 'onchain_profiles' ||
+    rawType === 'offchain_profiles'
+      ? rawType
+      : undefined;
+  if (params.has('q') || contentType) {
+    return { view: 'results', query: params.get('q') ?? '', contentType };
   }
   return { view: 'home', query: '' };
 }
@@ -53,11 +66,24 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [activeProfileDomain, setActiveProfileDomain] = useState<string | null>(null);
-  const [lastSnapshotDate, setLastSnapshotDate] = useState('2026-12-21');
-  const [scanTimestamp, setScanTimestamp] = useState('2026-12-21 13:41 UTC');
+  const [lastSnapshotDate, setLastSnapshotDate] = useState('2026-12-23');
+  const [scanTimestamp, setScanTimestamp] = useState('2026-12-23 00:53 UTC');
   const [blockHeight, setBlockHeight] = useState<number>(360826);
+  const [indexCounts, setIndexCounts] = useState<{
+    websites: number;
+    onchainProfiles: number;
+    offchainProfiles: number;
+  } | null>(null);
 
   const searchAbortRef = useRef<AbortController | null>(null);
+
+  // Sync URL ?type= filter on initial mount if present
+  useEffect(() => {
+    if (initial.contentType && initial.contentType !== settings.contentType) {
+      updateSettings({ contentType: initial.contentType });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetchServiceStatus()
@@ -65,6 +91,11 @@ export default function App() {
         if (res.lastSnapshotDate) setLastSnapshotDate(res.lastSnapshotDate);
         if (res.scanTimestampDisplay) setScanTimestamp(res.scanTimestampDisplay);
         if (typeof res.blockHeight === 'number') setBlockHeight(res.blockHeight);
+        setIndexCounts({
+          websites: res.totalWebsites,
+          onchainProfiles: res.totalOnchainProfiles ?? 0,
+          offchainProfiles: res.totalOffchainProfiles ?? 0,
+        });
       })
       .catch(() => {
         // Keep fallback snapshot metadata
@@ -87,10 +118,13 @@ export default function App() {
       setView(next.view);
       setInputValue(next.query);
       setActiveQuery(next.query);
+      if (next.contentType) {
+        updateSettings({ contentType: next.contentType });
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [updateSettings]);
 
   // Execute search whenever activeQuery, view, or relevant settings change
   useEffect(() => {
@@ -131,9 +165,34 @@ export default function App() {
 
     const url = new URL(window.location.href);
     url.searchParams.set('q', trimmed);
+    url.searchParams.delete('type');
     window.history.pushState({}, '', `${url.pathname}${url.search}`);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+
+  const navigateToContentType = useCallback(
+    (contentType: ContentTypeFilter) => {
+      updateSettings({
+        contentType,
+        domainScope: 'tld',
+        connectionType: 'all',
+      });
+      setInputValue('');
+      setActiveQuery('');
+      setView('results');
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('q', '');
+      if (contentType === 'all') {
+        url.searchParams.delete('type');
+      } else {
+        url.searchParams.set('type', contentType);
+      }
+      window.history.pushState({}, '', `${url.pathname}${url.search}`);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [updateSettings],
+  );
 
   const navigateHome = useCallback(() => {
     setView('home');
@@ -199,9 +258,13 @@ export default function App() {
     );
   }
   if (settings.contentType !== 'all') {
-    activeFilterSummary.push(
-      settings.contentType === 'websites' ? 'Websites only' : 'On-chain profiles only',
-    );
+    const labelMap: Record<Exclude<ContentTypeFilter, 'all'>, string> = {
+      websites: 'Websites only',
+      profiles: 'Profiles only',
+      onchain_profiles: 'On-chain profiles only',
+      offchain_profiles: 'Off-chain profiles only',
+    };
+    activeFilterSummary.push(labelMap[settings.contentType]);
   }
   if (settings.connectionType === 'dnssec') {
     activeFilterSummary.push('DNSSEC only');
@@ -209,6 +272,37 @@ export default function App() {
   if (settings.language !== 'EN') {
     activeFilterSummary.push(`Language: ${currentLanguage.name} (${currentLanguage.code})`);
   }
+
+  const footerIndexLinks = indexCounts ? (
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 tabular-nums">
+      <button
+        type="button"
+        onClick={() => navigateToContentType('websites')}
+        className="hover:text-[#4263EB] dark:hover:text-[#8096FF] hover:underline underline-offset-2 transition-colors cursor-pointer"
+      >
+        {indexCounts.websites.toLocaleString('en-US')}{' '}
+        {indexCounts.websites === 1 ? 'website' : 'websites'}
+      </button>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={() => navigateToContentType('onchain_profiles')}
+        className="hover:text-[#4263EB] dark:hover:text-[#8096FF] hover:underline underline-offset-2 transition-colors cursor-pointer"
+      >
+        {indexCounts.onchainProfiles.toLocaleString('en-US')} on-chain{' '}
+        {indexCounts.onchainProfiles === 1 ? 'profile' : 'profiles'}
+      </button>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        onClick={() => navigateToContentType('offchain_profiles')}
+        className="hover:text-[#4263EB] dark:hover:text-[#8096FF] hover:underline underline-offset-2 transition-colors cursor-pointer"
+      >
+        {indexCounts.offchainProfiles.toLocaleString('en-US')} off-chain{' '}
+        {indexCounts.offchainProfiles === 1 ? 'profile' : 'profiles'}
+      </button>
+    </div>
+  ) : null;
 
   return (
     <div className="min-h-screen flex flex-col bg-white dark:bg-[#101216] text-[#17191F] dark:text-[#F3F4F6] transition-colors duration-150">
@@ -266,7 +360,7 @@ export default function App() {
                 className="text-[clamp(2rem,4.4vw,3.15rem)] font-bold tracking-[-0.03em] leading-[1.12] text-[#17191F] dark:text-[#F3F4F6]"
                 style={{ textWrap: 'balance' }}
               >
-                Search the root
+                Search The Root
               </h1>
 
               <p className="mt-3.5 text-[15px] sm:text-[16.5px] leading-[1.5] text-[#737984] dark:text-[#9CA3AF] max-w-[52ch]">
@@ -320,12 +414,11 @@ export default function App() {
           </main>
 
           {/* Minimal Footer */}
-          <footer className="w-full px-5 sm:px-8 py-4 border-t border-[#E8EAED] dark:border-[#292D35] flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#737984] dark:text-[#9CA3AF]">
+          <footer className="w-full px-5 sm:px-8 py-4 border-t border-[#E8EAED] dark:border-[#292D35] flex flex-col md:flex-row items-center justify-between gap-2 text-[12px] text-[#737984] dark:text-[#9CA3AF]">
             <span>dsearch · Search the decentralized web.</span>
+            {footerIndexLinks}
             <div className="flex flex-wrap items-center justify-center gap-2 tabular-nums">
               <span>HNS Block {blockHeight.toLocaleString('en-US')}</span>
-              <span aria-hidden="true">·</span>
-              <span>Static JSON index</span>
               <span aria-hidden="true">·</span>
               <span>{scanTimestamp}</span>
             </div>
@@ -394,7 +487,8 @@ export default function App() {
                 [
                   { value: 'all', label: 'All' },
                   { value: 'websites', label: 'Websites' },
-                  { value: 'profiles', label: 'On-chain profiles' },
+                  { value: 'onchain_profiles', label: 'On-chain profiles' },
+                  { value: 'offchain_profiles', label: 'Off-chain profiles' },
                 ] as Array<{ value: ContentTypeFilter; label: string }>
               ).map((tab) => {
                 const active = settings.contentType === tab.value;
@@ -576,8 +670,8 @@ export default function App() {
 
           {/* Compact Results Footer */}
           <footer className="w-full px-4 sm:px-8 lg:ps-[156px] py-5 border-t border-[#E8EAED] dark:border-[#292D35] text-[12px] text-[#737984] dark:text-[#9CA3AF]">
-            <div className="max-w-[760px] flex flex-wrap items-center justify-between gap-2 tabular-nums">
-              <span>dsearch · Search the decentralized web.</span>
+            <div className="max-w-[760px] flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2 tabular-nums">
+              {footerIndexLinks ?? <span>dsearch · Search the decentralized web.</span>}
               <span>Block {blockHeight.toLocaleString('en-US')} · {scanTimestamp}</span>
             </div>
           </footer>
