@@ -13,6 +13,7 @@ const BACKUP_PATH = path.resolve(
 
 const OUT_INDEX_PATH = path.resolve('public/data/index.json');
 const OUT_STATUS_PATH = path.resolve('public/data/status.json');
+const OUT_SITEMAP_PATH = path.resolve('public/sitemap.xml');
 
 const ACCENT_PALETTE = [
   '#4263EB',
@@ -633,6 +634,36 @@ function main() {
   fs.mkdirSync(path.dirname(OUT_INDEX_PATH), { recursive: true });
   fs.writeFileSync(OUT_INDEX_PATH, JSON.stringify(indexPayload, null, 2));
   fs.writeFileSync(OUT_STATUS_PATH, JSON.stringify(statusPayload, null, 2));
+
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://dsearch.org/</loc>
+    <lastmod>${lastSnapshotDate}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://dsearch.org/?q=&amp;type=websites</loc>
+    <lastmod>${lastSnapshotDate}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://dsearch.org/?q=&amp;type=onchain_profiles</loc>
+    <lastmod>${lastSnapshotDate}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://dsearch.org/?q=&amp;type=offchain_profiles</loc>
+    <lastmod>${lastSnapshotDate}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
+`;
+  fs.writeFileSync(OUT_SITEMAP_PATH, sitemapXml, 'utf8');
 
   const outSizeKb = Math.round(fs.statSync(OUT_INDEX_PATH).size / 1024);
   console.log('Generated public/data/index.json:', {

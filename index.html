@@ -3,32 +3,129 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DSEARCH — Handshake Web Search Engine</title>
+    <title>DSEARCH — Handshake (HNS) Decentralized Web Search</title>
     <meta
       name="description"
-      content="Search the decentralized Handshake (HNS) web. Discover TLD and SLD websites, on-chain profiles, and transparent DNSSEC and DANE/TLSA security metadata."
+      content="Search the decentralized Handshake (HNS) web. Discover active TLD websites, on-chain and off-chain profiles, and verified DNSSEC & DANE/TLSA security data."
     />
-    <meta property="og:title" content="DSEARCH — Handshake Web Search Engine" />
+    <meta
+      name="keywords"
+      content="DSEARCH, Handshake, HNS, decentralized search engine, Handshake domains, TLD, DNSSEC, DANE, TLSA, on-chain profiles, off-chain profiles, Web3 DNS"
+    />
+    <meta name="author" content="DSEARCH" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1"
+    />
+    <link rel="canonical" href="https://dsearch.org/" />
+    <link
+      rel="sitemap"
+      type="application/xml"
+      title="Sitemap"
+      href="https://dsearch.org/sitemap.xml"
+    />
+
+    <!-- OpenGraph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DSEARCH" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://dsearch.org/" />
+    <meta
+      property="og:title"
+      content="DSEARCH — Handshake (HNS) Decentralized Web Search"
+    />
     <meta
       property="og:description"
-      content="Search the decentralized Handshake (HNS) web. Discover TLD and SLD websites, on-chain profiles, and transparent DNSSEC and DANE/TLSA security metadata."
+      content="Search the decentralized Handshake (HNS) web. Discover active TLD websites, on-chain and off-chain profiles, and verified DNSSEC & DANE/TLSA security data."
     />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="DSEARCH — Handshake Web Search Engine" />
+    <meta property="og:image" content="https://dsearch.org/og-image.png" />
+    <meta
+      property="og:image:secure_url"
+      content="https://dsearch.org/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="DSEARCH — Search The Root. Decentralized Handshake (HNS) Web Search Engine."
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://dsearch.org/" />
+    <meta
+      name="twitter:title"
+      content="DSEARCH — Handshake (HNS) Decentralized Web Search"
+    />
     <meta
       name="twitter:description"
-      content="Discover decentralized Handshake websites, identities and on-chain profiles."
+      content="Discover active Handshake websites, on-chain and off-chain profiles, and transparent DNSSEC & DANE/TLSA security metadata."
     />
+    <meta name="twitter:image" content="https://dsearch.org/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="DSEARCH — Search The Root. Decentralized Handshake (HNS) Web Search Engine."
+    />
+
+    <!-- Favicons & App Icons -->
     <meta name="theme-color" content="#FFFFFF" />
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon-16x16.png" />
+    <link rel="shortcut icon" href="./assets/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
     <link rel="manifest" href="./assets/manifest.json" />
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://dsearch.org/#website",
+            "url": "https://dsearch.org/",
+            "name": "DSEARCH",
+            "alternateName": "DSEARCH — Search The Root",
+            "description": "Search the decentralized Handshake (HNS) web. Discover active TLD websites, on-chain and off-chain profiles, and verified DNSSEC & DANE/TLSA security data.",
+            "inLanguage": "en",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://dsearch.org/?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://dsearch.org/#webapp",
+            "name": "DSEARCH",
+            "url": "https://dsearch.org/",
+            "image": "https://dsearch.org/og-image.png",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "All",
+            "browserRequirements": "Requires JavaScript",
+            "description": "Static search engine for the decentralized Handshake (HNS) web, websites, on-chain and off-chain profiles, and transparent DNSSEC/DANE metadata.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          }
+        ]
+      }
+    </script>
     <script type="module" crossorigin src="./assets/dsearch.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/dsearch.css">
   </head>

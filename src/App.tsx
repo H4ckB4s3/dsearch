@@ -102,14 +102,31 @@ export default function App() {
       });
   }, []);
 
-  // Sync page title without exposing private query data unnecessarily
+  // Sync page title & canonical URL for SEO without exposing private query data unnecessarily
   useEffect(() => {
     if (view === 'results') {
-      document.title = 'Search results — DSEARCH';
+      if (activeQuery.trim()) {
+        document.title = 'Search results — DSEARCH';
+      } else if (settings.contentType === 'websites') {
+        document.title = 'Indexed Websites — DSEARCH';
+      } else if (settings.contentType === 'onchain_profiles') {
+        document.title = 'On-Chain Profiles — DSEARCH';
+      } else if (settings.contentType === 'offchain_profiles') {
+        document.title = 'Off-Chain Profiles — DSEARCH';
+      } else {
+        document.title = 'All Indexed Entries — DSEARCH';
+      }
     } else {
-      document.title = 'DSEARCH — Handshake Web Search Engine';
+      document.title = 'DSEARCH — Handshake (HNS) Decentralized Web Search';
     }
-  }, [view]);
+
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) {
+      const origin = window.location.origin;
+      const basePath = window.location.pathname || '/';
+      canonical.setAttribute('href', `${origin}${basePath}`);
+    }
+  }, [view, activeQuery, settings.contentType]);
 
   // Listen to browser Back/Forward
   useEffect(() => {
