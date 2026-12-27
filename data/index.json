@@ -903,9 +903,7 @@
         "some recent projects",
         "contact me",
         "tailwind css",
-        "bootstrap",
-        "website"
-      ],
+        "bootst
       "resolverTrace": {
         "nameExists": true,
         "resolved": true,
@@ -933,7 +931,7 @@
       "technology": "Nginx",
       "schemaType": null,
       "dnssecStatus": "valid",
-      "tlsStatus": "expired_cert",
+      "tlsStatus": "valid_dane",
       "tlsType": "CA",
       "contentCategory": "Website & profile",
       "indexedAt": "2026-12-21",
